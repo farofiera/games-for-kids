@@ -10,6 +10,7 @@
   'use strict';
 
   const STORAGE_KEY = 'cung_be_kham_pha_v4';
+  const DEFAULT_FAMILY_KEY = 'MELODY-FAMILY';
   const CHILD_AVATARS = ['👶', '🐯', '🐻', '🐰', '🦊', '🐱', '🐼', '🌸'];
 
   const SKILL_META = {
@@ -124,7 +125,7 @@
       soundEnabled: true,
       instantOnlyDaily: false,
       agePickerExpanded: false, // MINIMIZED by default!
-      familyKey: '',
+      familyKey: DEFAULT_FAMILY_KEY,
       lastSyncedAt: '',
       selectedWeekDay: (new Date().getDay() + 6) % 7,
       libSearch: '',
@@ -142,6 +143,9 @@
       if (!parsed || !Array.isArray(parsed.children) || parsed.children.length === 0) return base;
       const merged = Object.assign({}, base, parsed);
       merged.agePickerExpanded = false; // Always open clean & minimized
+      if (!merged.familyKey || normalizeFamilyKey(merged.familyKey).length < 4) {
+        merged.familyKey = DEFAULT_FAMILY_KEY;
+      }
       if (!merged.children.some(function (c) { return c.id === merged.activeChildId; })) {
         merged.activeChildId = merged.children[0].id;
       }
@@ -154,7 +158,21 @@
   let state = loadState();
   let syncDebounceTimer = null;
   let deleteConfirmArmed = false;
-  let cloudState = { mode: 'local', message: 'Đang lưu cục bộ trên trình duyệt.' };
+  let userMutatedLocally = false;
+  let cloudState = { mode: 'local', message: 'Đang kết nối Cloudflare D1...' };
+
+  function hasLocalCustomData() {
+    if (!Array.isArray(state.children) || state.children.length === 0) return false;
+    if (state.children.length > 1) return true;
+    const c = state.children[0];
+    if (!c) return false;
+    if (c.name && c.name !== 'Bé nhà mình') return true;
+    if (c.avatar && c.avatar !== '👶') return true;
+    if (Array.isArray(c.playedIds) && c.playedIds.length > 0) return true;
+    if (Array.isArray(c.favoriteIds) && c.favoriteIds.length > 0) return true;
+    if (Array.isArray(c.journal) && c.journal.length > 0) return true;
+    return false;
+  }
 
   function isCloudEndpointAvailable() {
     try {
@@ -168,15 +186,22 @@
     }
   }
 
-  function saveState(skipCloudPush) {
+  function saveState(skipCloudPush, immediateCloudPush) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {}
-    if (!skipCloudPush && state.familyKey && state.familyKey.length >= 4 && isCloudEndpointAvailable()) {
-      clearTimeout(syncDebounceTimer);
-      syncDebounceTimer = setTimeout(function () {
-        pushToCloudflareD1(true);
-      }, 900);
+    if (!skipCloudPush) {
+      userMutatedLocally = true;
+      if (state.familyKey && state.familyKey.length >= 4 && isCloudEndpointAvailable()) {
+        clearTimeout(syncDebounceTimer);
+        if (immediateCloudPush) {
+          pushToCloudflareD1(true);
+        } else {
+          syncDebounceTimer = setTimeout(function () {
+            pushToCloudflareD1(true);
+          }, 400);
+        }
+      }
     }
   }
 
@@ -249,17 +274,19 @@
     cloudState = { mode: 'syncing', message: 'Đang đẩy dữ liệu lên Cloudflare D1...' };
     updateCloudStatusUI();
     try {
+      const bodyStr = JSON.stringify({
+        familyKey: key,
+        state: {
+          children: state.children,
+          activeChildId: state.activeChildId,
+          instantOnlyDaily: state.instantOnlyDaily
+        }
+      });
       const res = await fetch('/api/sync', {
         method: 'POST',
+        keepalive: bodyStr.length < 60000,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          familyKey: key,
-          state: {
-            children: state.children,
-            activeChildId: state.activeChildId,
-            instantOnlyDaily: state.instantOnlyDaily
-          }
-        })
+        body: bodyStr
       });
       const ctype = (res.headers.get('content-type') || '').toLowerCase();
       if (!ctype.includes('application/json')) throw new Error('Phản hồi không phải JSON từ /api/sync');
@@ -277,7 +304,7 @@
     }
   }
 
-  async function pullFromCloudflareD1(silent) {
+  async function pullFromCloudflareD1(silent, isInitialBoot) {
     const key = normalizeFamilyKey(state.familyKey);
     if (!key || key.length < 4) {
       if (!silent) showToast('Vui lòng nhập Mã gia đình để tải từ D1.', 'warn');
@@ -293,6 +320,7 @@
       return;
     }
 
+    const mutatedBefore = userMutatedLocally;
     cloudState = { mode: 'syncing', message: 'Đang tải dữ liệu từ Cloudflare D1...' };
     updateCloudStatusUI();
     try {
@@ -301,6 +329,9 @@
       if (!ctype.includes('application/json')) throw new Error('Phản hồi không phải JSON từ /api/sync');
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi đọc D1');
+      if (isInitialBoot && userMutatedLocally && !mutatedBefore) {
+        return;
+      }
       if (data.found && data.state && Array.isArray(data.state.children) && data.state.children.length > 0) {
         state.children = data.state.children;
         state.activeChildId = data.state.activeChildId || state.children[0].id;
@@ -308,16 +339,18 @@
           state.instantOnlyDaily = data.state.instantOnlyDaily;
         }
         refreshAllAutoAges();
-        ensureDailyDeck(getActiveChild(), false);
+        ensureDailyDeck(getActiveChild(), false, true);
         state.lastSyncedAt = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
         saveState(true);
         cloudState = { mode: 'synced', message: 'Đã tải dữ liệu mới nhất từ Cloudflare D1 (Mã: ' + key + ').' };
         renderAll();
         if (!silent) showToast('☁️ Đã đồng bộ hồ sơ & lịch sử chơi từ Cloudflare D1!', 'success');
+      } else if (isInitialBoot && hasLocalCustomData()) {
+        await pushToCloudflareD1(true);
       } else {
-        cloudState = { mode: 'local', message: 'Chưa có dữ liệu trên D1 cho mã "' + key + '". Nhấn "Lưu & Đẩy lên D1" để tạo mới.' };
+        cloudState = { mode: 'local', message: 'Kết nối D1 sẵn sàng (Mã: ' + key + '). Mọi chỉnh sửa sẽ tự động đồng bộ lên D1.' };
         updateCloudStatusUI();
-        if (!silent) showToast('Mã "' + key + '" chưa có trên D1 — bạn có thể đẩy dữ liệu hiện tại lên.', 'info');
+        if (!silent) showToast('Mã "' + key + '" chưa có dữ liệu trên D1 — mọi chỉnh sửa sẽ tự lưu lên D1.', 'info');
       }
     } catch (err) {
       cloudState = { mode: 'error', message: 'Không thể tải từ D1 (' + err.message + ').' };
@@ -423,7 +456,7 @@
     return chosen;
   }
 
-  function ensureDailyDeck(child, forceRefresh) {
+  function ensureDailyDeck(child, forceRefresh, skipCloudPush) {
     const today = getTodayKey();
     const eligibleSet = new Set(getEligibleGames(child, state.instantOnlyDaily).map(function (g) { return g.id; }));
     const validExisting = (child.dailySlots || []).filter(function (id) { return eligibleSet.has(id); });
@@ -439,7 +472,7 @@
       }
       child.dailyDate = today;
       child.dailySlots = picked;
-      saveState();
+      saveState(Boolean(skipCloudPush));
     }
   }
 
@@ -1198,8 +1231,8 @@
         child.ageMode = calc.ageMode;
         child.ageValue = calc.ageValue;
         state.agePickerExpanded = false; // Auto-minimize cleanly after applying!
-        ensureDailyDeck(child, true);
-        saveState();
+        ensureDailyDeck(child, true, true);
+        saveState(false, true);
         renderAll();
         showToast('🎂 Đã tự tính tuổi: ' + getAgeLabel(child) + ' & gợi ý 3 trò phù hợp!', 'success');
         return;
@@ -1236,8 +1269,8 @@
         state.children = state.children.filter(function (c) { return c.id !== activeChild.id; });
         state.activeChildId = state.children[0].id;
         deleteConfirmArmed = false;
-        ensureDailyDeck(getActiveChild(), false);
-        saveState();
+        ensureDailyDeck(getActiveChild(), false, true);
+        saveState(false, true);
         const m = document.getElementById('edit-child-modal');
         if (m) m.classList.add('hidden');
         renderAll();
@@ -1585,9 +1618,12 @@
               throw new Error('Định dạng JSON không hợp lệ');
             }
             state = Object.assign({}, state, parsed, { agePickerExpanded: false });
+            if (!state.familyKey || normalizeFamilyKey(state.familyKey).length < 4) {
+              state.familyKey = DEFAULT_FAMILY_KEY;
+            }
             refreshAllAutoAges();
-            ensureDailyDeck(getActiveChild(), false);
-            saveState();
+            ensureDailyDeck(getActiveChild(), false, true);
+            saveState(false, true);
             renderAll();
             showToast('📤 Đã khôi phục dữ liệu thành công!', 'success');
           } catch (err) {
@@ -1633,9 +1669,9 @@
         child.ageMode = calc.ageMode;
         child.ageValue = calc.ageValue;
         if (ageChanged) {
-          ensureDailyDeck(child, true);
+          ensureDailyDeck(child, true, true);
         }
-        saveState();
+        saveState(false, true);
         deleteConfirmArmed = false;
         const m = document.getElementById('edit-child-modal');
         if (m) m.classList.add('hidden');
@@ -1656,8 +1692,8 @@
         const kid = createDefaultChild(name, dob);
         state.children.push(kid);
         state.activeChildId = kid.id;
-        ensureDailyDeck(kid, true);
-        saveState();
+        ensureDailyDeck(kid, true, true);
+        saveState(false, true);
         nameIn.value = '';
         document.getElementById('add-child-modal').classList.add('hidden');
         renderAll();
@@ -1684,7 +1720,7 @@
         });
         textEl.value = '';
         tagEl.value = '';
-        saveState();
+        saveState(false, true);
         renderJournalView();
         showToast('📝 Đã lưu khoảnh khắc đáng nhớ của bé!', 'success');
       });
@@ -1719,11 +1755,11 @@
 
   window.addEventListener('DOMContentLoaded', function () {
     refreshAllAutoAges();
-    ensureDailyDeck(getActiveChild(), false);
+    ensureDailyDeck(getActiveChild(), false, true);
     bindEvents();
     renderAll();
     if (state.familyKey && state.familyKey.length >= 4 && isCloudEndpointAvailable()) {
-      pullFromCloudflareD1(true);
+      pullFromCloudflareD1(true, true);
     }
   });
 })();
