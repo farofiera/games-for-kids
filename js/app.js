@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Cùng Bé Khám Phá 2.1 — Core Application Logic
+   Melody Kids — Core Application Logic
    - Collapsible (Extend / Minimize) Age Picker (collapsed by default)
    - Automatic Age Calculation from Child's Birthdate (1–36m, then 4–10y)
    - Cloudflare Pages Functions + D1 Database Sync (/api/sync) with offline fallback
@@ -1297,7 +1297,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'cung-be-kham-pha-backup-' + getTodayKey() + '.json';
+        a.download = 'melody-kids-backup-' + getTodayKey() + '.json';
         document.body.appendChild(a);
         a.click();
         a.remove();

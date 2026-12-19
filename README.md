@@ -1,4 +1,4 @@
-# Cùng Bé Khám Phá 2.1 (Cloudflare Pages + D1 Edition)
+# Melody Kids
 
 Ứng dụng web tĩnh kèm **Cloudflare Pages Functions & D1 Database** gợi ý trò chơi tương tác cho ba mẹ và bé từ **1–36 tháng tuổi** và **4–10 tuổi**.
 
