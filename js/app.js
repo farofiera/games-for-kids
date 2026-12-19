@@ -258,6 +258,8 @@
           }
         })
       });
+      const ctype = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ctype.includes('application/json')) throw new Error('Phản hồi không phải JSON từ /api/sync');
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi máy chủ D1');
       state.lastSyncedAt = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -292,11 +294,16 @@
     updateCloudStatusUI();
     try {
       const res = await fetch('/api/sync?familyKey=' + encodeURIComponent(key));
+      const ctype = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ctype.includes('application/json')) throw new Error('Phản hồi không phải JSON từ /api/sync');
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi đọc D1');
       if (data.found && data.state && Array.isArray(data.state.children) && data.state.children.length > 0) {
         state.children = data.state.children;
         state.activeChildId = data.state.activeChildId || state.children[0].id;
+        if (typeof data.state.instantOnlyDaily === 'boolean') {
+          state.instantOnlyDaily = data.state.instantOnlyDaily;
+        }
         refreshAllAutoAges();
         ensureDailyDeck(getActiveChild(), false);
         state.lastSyncedAt = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });

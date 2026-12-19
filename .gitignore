@@ -1,0 +1,6 @@
+dist/
+.wrangler/
+node_modules/
+.codegraph/
+.harness/_local/
+*.local.md
