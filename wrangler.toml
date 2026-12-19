@@ -1,6 +1,10 @@
 name = "games-for-kids"
+main = "src/worker.js"
 compatibility_date = "2026-01-01"
-pages_build_output_dir = "."
+
+[assets]
+directory = "."
+binding = "ASSETS"
 
 # Sau khi chạy `npx wrangler d1 create games-for-kids-db`, bỏ dấu # và dán database_id thật vào:
 # [[d1_databases]]
