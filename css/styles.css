@@ -1,29 +1,86 @@
-img {
-      image-rendering: -webkit-optimize-contrast;
-      image-rendering: high-quality;
-    }
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #FFFBF7;
-      color: #1E293B;
-      overflow-x: hidden;
-    }
-    .custom-scrollbar::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-track {
-      background: #f1f5f9;
-      border-radius: 9999px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
-    .card-hover {
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-    .card-hover:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 12px 24px -6px rgba(234, 88, 12, 0.14), 0 4px 10px -3px rgba(0, 0, 0, 0.05);
-    }
+:root {
+  --bg-cream: #FFFBF5;
+  --surface: #FFFFFF;
+  --border-warm: #F0E6D8;
+  --coral: #E86A4A;
+  --coral-dark: #D15334;
+  --mint: #2F8F7B;
+  --ink: #1E293B;
+  --muted: #64748B;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-cream);
+  color: var(--ink);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.card-lift {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -10px rgba(30, 41, 59, 0.12);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #F6EFE5;
+  border-radius: 999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #D9C8B4;
+  border-radius: 999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #C2AD95;
+}
+
+.age-chip-active {
+  background: linear-gradient(135deg, #E86A4A, #F08157);
+  color: #FFFFFF;
+  border-color: transparent;
+  box-shadow: 0 6px 14px -4px rgba(232, 106, 74, 0.45);
+}
+
+.nav-pill-active {
+  background-color: #FFF0EB;
+  color: #C94E30;
+  font-weight: 700;
+}
+
+.modal-backdrop {
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes popIn {
+  0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-pop {
+  animation: popIn 0.22s ease-out forwards;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

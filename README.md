@@ -1,7 +1,42 @@
-# Cùng Bé Khám Phá — Full Ultra-HD Package (75 Trò Chơi • Ảnh Gốc 1200x896 & Bản Nâng Cấp 2K 1600x1194)
+# Cùng Bé Khám Phá 2.1 (Cloudflare Pages + D1 Edition)
+
+Ứng dụng web tĩnh kèm **Cloudflare Pages Functions & D1 Database** gợi ý trò chơi tương tác cho ba mẹ và bé từ **1–36 tháng tuổi** và **4–10 tuổi**.
+
+## Tính năng mới ở bản 2.1
+
+- **Bộ chọn tuổi dạng Mở rộng / Thu gọn (Expand / Minimize)**: Mặc định thu gọn thành thanh tóm tắt gọn gàng để hiển thị ngay 3 trò chơi hôm nay; chạm **▾ Đổi tuổi / Ngày sinh** khi cần mở ra.
+- **Tự động tính tuổi bé theo ngày sinh**: Nhập ngày sinh một lần, mỗi lần mở app tự tính chính xác tháng tuổi (1–36m) hoặc năm tuổi (4–10t) và tự đề xuất bộ 3 trò chơi phù hợp.
+- **Đồng bộ Cloudflare D1 Database (`/api/sync`)**: Dùng chung **Mã gia đình** giữa điện thoại ba và mẹ để đồng bộ hồ sơ bé, ngày sinh, lịch sử trò đã chơi (chống lặp lại), yêu thích và nhật ký. Có sẵn dự phòng `localStorage` và Xuất/Nhập JSON.
+- **Kho 320 trò chơi không trùng lặp**: Mọi tháng 1–36 có tối thiểu 20 trò, mọi năm 4–10 có tối thiểu 28 trò.
 
 ## Cấu trúc thư mục
-1. `assets/images/` (76 ảnh 2K `1600×1194` & `1920×1433`): Đã nâng độ phân giải bằng thuật toán nội suy Lanczos4 kết hợp lọc khử nhiễu bảo toàn cạnh (Bilateral Filter) và tăng nét viền (UnsharpMask, chuẩn màu 4:4:4 `subsampling=0`). Được liên kết trực tiếp với `index.html`.
-2. `assets/images_original_1200x896/` (76 ảnh nguyên bản `1200×896`): Bản gốc 100% nguyên bản chưa qua bất kỳ bước nén lại nào (`shutil.copy2`).
-3. `index.html` + `css/styles.css` + `js/app.js`: Ứng dụng web tách mô-đun sử dụng bộ ảnh 2K sắc nét trong `assets/images/`.
-4. `tro-choi-cung-be-75-games-ultra-hd-standalone.html`: File HTML độc lập All-in-One nhúng trực tiếp toàn bộ 76 ảnh độ phân giải cao `1200×896` & `1600×1194`.
+
+```text
+games-for-kids/
+├── index.html
+├── css/styles.css
+├── js/
+│   ├── data/
+│   │   └── games-part-01.js .. games-part-08.js   # 320 trò chơi độc lập (8 mô-đun)
+│   └── app.js                                     # Logic tự tính tuổi, chống lặp & đồng bộ D1
+├── functions/
+│   └── api/
+│       ├── sync.js          # GET & POST /api/sync kết nối Cloudflare D1
+│       └── health.js        # GET /api/health kiểm tra binding DB
+├── schema.sql               # Lược đồ bảng D1 (families, children, played_games, journal_entries)
+├── wrangler.toml            # Cấu hình Cloudflare Pages & D1 binding "DB"
+└── README.md
+```
+
+## Hướng dẫn triển khai Cloudflare Pages + D1 (3 phút)
+
+1. **Tạo cơ sở dữ liệu D1 và nạp bảng**:
+   ```bash
+   npx wrangler d1 create games-for-kids-db
+   # Dán database_id nhận được vào wrangler.toml
+   npx wrangler d1 execute games-for-kids-db --remote --file=schema.sql
+   ```
+2. **Kết nối Cloudflare Pages**:
+   - Tạo Cloudflare Pages project kết nối kho `farofiera/games-for-kids` (Build command: bỏ trống, Output directory: `.`).
+   - Vào **Settings → Bindings → Add → D1 database**: đặt Variable name là `DB` và chọn `games-for-kids-db`, sau đó **Redeploy**.
+   - Mở web, bấm nút **☁️ Cloudflare D1** ở góc trên, nhập **Mã gia đình** và bấm **Lưu & Đẩy lên D1**.
