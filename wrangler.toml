@@ -2,7 +2,8 @@ name = "games-for-kids"
 compatibility_date = "2026-01-01"
 pages_build_output_dir = "."
 
-[[d1_databases]]
-binding = "DB"
-database_name = "games-for-kids-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+# Sau khi chạy `npx wrangler d1 create games-for-kids-db`, bỏ dấu # và dán database_id thật vào:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "games-for-kids-db"
+# database_id = "YOUR_D1_DATABASE_ID"
