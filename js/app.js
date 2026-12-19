@@ -10,6 +10,7 @@
   'use strict';
 
   const STORAGE_KEY = 'cung_be_kham_pha_v4';
+  const CHILD_AVATARS = ['👶', '🐻', '🐰', '🦊', '🐱', '🐼', '🌸', '🚀'];
 
   const SKILL_META = {
     'Giác quan':         { color: '#0EA5E9', bg: '#E0F2FE', text: '#0369A1', icon: '✨' },
@@ -99,6 +100,7 @@
     const calc = computeAgeFromBirthDate(dob) || { ageMode: 'month', ageValue: 14 };
     return {
       id: 'kid_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      avatar: '👶',
       name: name || 'Bé nhà mình',
       birthDate: dob,
       autoAge: true,
@@ -151,6 +153,7 @@
 
   let state = loadState();
   let syncDebounceTimer = null;
+  let deleteConfirmArmed = false;
   let cloudState = { mode: 'local', message: 'Đang lưu cục bộ trên trình duyệt.' };
 
   function isCloudEndpointAvailable() {
@@ -532,12 +535,67 @@
       const active = c.id === state.activeChildId;
       return '<button type="button" data-select-child="' + escHtml(c.id) + '" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-semibold border transition ' +
         (active ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-amber-200 hover:border-orange-300') + '">' +
-        '<span>👶</span><span>' + escHtml(c.name) + '</span>' +
+        '<span>' + escHtml(c.avatar || '👶') + '</span><span>' + escHtml(c.name) + '</span>' +
         '<span class="text-xs opacity-80">(' + (c.ageMode === 'month' ? c.ageValue + 'm' : c.ageValue + 't') + ')</span>' +
         '</button>';
     }).join('') +
+    '<button type="button" id="btn-open-edit-child" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold bg-white text-slate-700 border border-amber-200 hover:bg-amber-50 hover:border-orange-300 transition" title="Chỉnh sửa tên, ngày sinh hoặc xóa hồ sơ bé đang chọn">✏️ Sửa hồ sơ</button>' +
     '<button type="button" id="btn-open-add-child" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 transition">+ Thêm bé</button>';
     container.innerHTML = html;
+  }
+
+  function renderEditAvatarPicker(selectedAvatar) {
+    const box = document.getElementById('edit-child-avatar-picker');
+    const hidden = document.getElementById('edit-child-avatar');
+    const current = selectedAvatar || '👶';
+    if (hidden) hidden.value = current;
+    if (!box) return;
+    box.innerHTML = CHILD_AVATARS.map(function (emoji) {
+      const active = emoji === current;
+      return '<button type="button" data-pick-avatar="' + emoji + '" class="w-10 h-10 rounded-2xl text-xl flex items-center justify-center border transition ' +
+        (active ? 'bg-orange-100 border-orange-400 ring-2 ring-orange-300 scale-105' : 'bg-amber-50/50 border-amber-200 hover:bg-amber-100') + '">' +
+        emoji + '</button>';
+    }).join('');
+  }
+
+  function updateEditAgePreview(dobVal) {
+    const el = document.getElementById('edit-child-age-preview');
+    if (!el) return;
+    const calc = computeAgeFromBirthDate(dobVal);
+    if (!calc) {
+      el.textContent = '';
+      return;
+    }
+    const label = calc.ageMode === 'month' ? (calc.ageValue + ' tháng tuổi') : (calc.ageValue + ' tuổi');
+    el.textContent = '🎂 Tuổi tự tính theo ngày sinh: ' + label;
+  }
+
+  function resetDeleteChildButton() {
+    deleteConfirmArmed = false;
+    const delBtn = document.getElementById('btn-delete-child');
+    const hint = document.getElementById('edit-child-delete-hint');
+    const canDelete = state.children.length > 1;
+    if (delBtn) {
+      delBtn.classList.toggle('hidden', !canDelete);
+      delBtn.textContent = '🗑️ Xóa';
+      delBtn.className = (canDelete ? '' : 'hidden ') + 'px-4 py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-sm transition';
+    }
+    if (hint) hint.classList.toggle('hidden', canDelete);
+  }
+
+  function openEditChildModal() {
+    const child = getActiveChild();
+    if (!child) return;
+    const nameIn = document.getElementById('edit-child-name');
+    const dobIn = document.getElementById('edit-child-birthdate');
+    if (nameIn) nameIn.value = child.name || '';
+    if (dobIn) dobIn.value = child.birthDate || defaultBirthDateMonthsAgo(14);
+    renderEditAvatarPicker(child.avatar || '👶');
+    updateEditAgePreview(dobIn ? dobIn.value : '');
+    resetDeleteChildButton();
+    const m = document.getElementById('edit-child-modal');
+    if (m) m.classList.remove('hidden');
+    if (nameIn) nameIn.focus();
   }
 
   function renderAgePicker() {
@@ -1148,6 +1206,44 @@
       }
 
       // Open / Close Modals
+      if (t.id === 'btn-open-edit-child') {
+        openEditChildModal();
+        return;
+      }
+      if (t.id === 'btn-close-edit-child') {
+        const m = document.getElementById('edit-child-modal');
+        if (m) m.classList.add('hidden');
+        deleteConfirmArmed = false;
+        return;
+      }
+      if (t.hasAttribute('data-pick-avatar')) {
+        renderEditAvatarPicker(t.getAttribute('data-pick-avatar'));
+        return;
+      }
+      if (t.id === 'btn-delete-child') {
+        if (state.children.length <= 1) {
+          showToast('Cần giữ lại ít nhất 1 hồ sơ bé.', 'warn');
+          return;
+        }
+        if (!deleteConfirmArmed) {
+          deleteConfirmArmed = true;
+          t.textContent = 'Xác nhận xóa?';
+          t.className = 'px-4 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow-sm transition';
+          return;
+        }
+        const activeChild = getActiveChild();
+        const removedName = activeChild ? activeChild.name : 'bé';
+        state.children = state.children.filter(function (c) { return c.id !== activeChild.id; });
+        state.activeChildId = state.children[0].id;
+        deleteConfirmArmed = false;
+        ensureDailyDeck(getActiveChild(), false);
+        saveState();
+        const m = document.getElementById('edit-child-modal');
+        if (m) m.classList.add('hidden');
+        renderAll();
+        showToast('🗑️ Đã xóa hồ sơ ' + removedName + '.', 'info');
+        return;
+      }
       if (t.id === 'btn-open-add-child') {
         const dobIn = document.getElementById('new-child-birthdate');
         if (dobIn && !dobIn.value) dobIn.value = defaultBirthDateMonthsAgo(12);
@@ -1503,6 +1599,51 @@
       });
     }
 
+    // Edit child form (name, avatar, birthdate auto-age)
+    const editDobIn = document.getElementById('edit-child-birthdate');
+    if (editDobIn) {
+      editDobIn.addEventListener('change', function () { updateEditAgePreview(editDobIn.value); });
+      editDobIn.addEventListener('input', function () { updateEditAgePreview(editDobIn.value); });
+    }
+    const editChildForm = document.getElementById('edit-child-form');
+    if (editChildForm) {
+      editChildForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const child = getActiveChild();
+        if (!child) return;
+        const nameIn = document.getElementById('edit-child-name');
+        const dobIn = document.getElementById('edit-child-birthdate');
+        const avatarIn = document.getElementById('edit-child-avatar');
+        const newName = (nameIn ? nameIn.value : '').trim().slice(0, 60);
+        if (!newName) {
+          showToast('Vui lòng nhập tên gọi của bé.', 'warn');
+          return;
+        }
+        const newDob = dobIn ? dobIn.value : '';
+        const calc = computeAgeFromBirthDate(newDob);
+        if (!calc) {
+          showToast('Vui lòng chọn ngày sinh hợp lệ.', 'warn');
+          return;
+        }
+        const ageChanged = child.ageMode !== calc.ageMode || child.ageValue !== calc.ageValue;
+        child.name = newName;
+        child.avatar = (avatarIn && avatarIn.value) || child.avatar || '👶';
+        child.birthDate = newDob;
+        child.autoAge = true;
+        child.ageMode = calc.ageMode;
+        child.ageValue = calc.ageValue;
+        if (ageChanged) {
+          ensureDailyDeck(child, true);
+        }
+        saveState();
+        deleteConfirmArmed = false;
+        const m = document.getElementById('edit-child-modal');
+        if (m) m.classList.add('hidden');
+        renderAll();
+        showToast('✅ Đã cập nhật hồ sơ ' + child.name + ' (' + getAgeLabel(child) + ')!', 'success');
+      });
+    }
+
     // Add child form (auto-calculates age from birthdate!)
     const addChildForm = document.getElementById('add-child-form');
     if (addChildForm) {
@@ -1549,13 +1690,16 @@
       });
     }
 
-    ['game-detail-modal', 'add-child-modal', 'cloud-sync-modal'].forEach(function (id) {
+    ['game-detail-modal', 'add-child-modal', 'edit-child-modal', 'cloud-sync-modal'].forEach(function (id) {
       const m = document.getElementById(id);
       if (m) {
         m.addEventListener('click', function (e) {
           if (e.target === m) {
             if (id === 'game-detail-modal') closeGameModal();
-            else m.classList.add('hidden');
+            else {
+              m.classList.add('hidden');
+              if (id === 'edit-child-modal') deleteConfirmArmed = false;
+            }
           }
         });
       }
@@ -1564,7 +1708,8 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         closeGameModal();
-        ['add-child-modal', 'cloud-sync-modal'].forEach(function (id) {
+        deleteConfirmArmed = false;
+        ['add-child-modal', 'edit-child-modal', 'cloud-sync-modal'].forEach(function (id) {
           const m = document.getElementById(id);
           if (m) m.classList.add('hidden');
         });
