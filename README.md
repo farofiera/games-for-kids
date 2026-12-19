@@ -36,8 +36,7 @@ games-for-kids/
    # Dán database_id nhận được vào wrangler.toml
    npx wrangler d1 execute games-for-kids-db --remote --file=schema.sql
    ```
-2. **Tự động triển khai Cloudflare Pages + D1 qua GitHub Actions**:
-   - Workflow `.github/workflows/deploy-pages.yml` tự động chạy `npm run build`, nạp `schema.sql` (idempotent) lên D1 `games-for-kids-db`, và deploy `dist/` + `functions/` lên `https://melody-kid-games.pages.dev` mỗi khi `git push` lên `main`.
-   - Trong **GitHub Repo → Settings → Secrets and variables → Actions**, cấu hình 2 secret: `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_API_TOKEN` (quyền `Cloudflare Pages: Edit` + `D1: Edit`).
-   - Hoặc deploy thủ công từ máy cục bộ bằng lệnh `npm run deploy`.
+2. **Tự động đồng bộ Cloudflare Pages + D1 mỗi khi `git push`**:
+   - Repo đã cài sẵn Git hook `.githooks/pre-push` (`core.hooksPath = .githooks`): mỗi lần chạy `git push` lên nhánh `main`, máy sẽ tự động chạy `npm run build` → nạp `schema.sql` (idempotent) lên D1 `games-for-kids-db` → deploy `dist/` + `functions/` lên `https://melody-kid-games.pages.dev` (không cần tạo API Token).
+   - Muốn push không deploy tạm thời: `SKIP_CF_DEPLOY=1 git push`. Muốn deploy thủ công: `npm run deploy`.
    - Mở web, bấm nút **☁️ Cloudflare D1** ở góc trên, nhập **Mã gia đình** và bấm **Lưu & Đẩy lên D1**.

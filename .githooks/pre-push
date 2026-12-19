@@ -1,0 +1,27 @@
+#!/usr/bin/env sh
+set -eu
+
+if [ "${SKIP_CF_DEPLOY:-0}" = "1" ]; then
+  echo "[pre-push] SKIP_CF_DEPLOY=1 -> skipping Cloudflare Pages deploy."
+  exit 0
+fi
+
+pushing_main=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    pushing_main=1
+  fi
+done
+
+if [ "$pushing_main" -eq 0 ]; then
+  exit 0
+fi
+
+echo "[pre-push] Pushing main -> auto-syncing Cloudflare Pages (melody-kid-games) + D1..."
+export WRANGLER_HIDE_BANNER=true
+export CI=true
+
+npm run build
+npx --yes wrangler d1 execute games-for-kids-db --remote --yes --file=schema.sql
+npx --yes wrangler pages deploy dist --project-name=melody-kid-games --branch=main --commit-dirty=true
+echo "[pre-push] Synced live -> https://melody-kid-games.pages.dev"
