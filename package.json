@@ -1,5 +1,5 @@
 {
-  "name": "games-for-kids",
+  "name": "melody-kid-games",
   "version": "2.1.0",
   "private": true,
   "scripts": {
@@ -7,6 +7,6 @@
     "dev": "node scripts/build.mjs && npx --yes wrangler pages dev dist --port 8788 --ip 127.0.0.1",
     "d1:init:local": "npx --yes wrangler d1 execute games-for-kids-db --local --yes --file=schema.sql",
     "d1:init:remote": "npx --yes wrangler d1 execute games-for-kids-db --remote --yes --file=schema.sql",
-    "deploy": "node scripts/build.mjs && npx --yes wrangler pages deploy dist --project-name=games-for-kids --branch=main"
+    "deploy": "node scripts/build.mjs && npx --yes wrangler pages deploy dist --project-name=melody-kid-games --branch=main"
   }
 }

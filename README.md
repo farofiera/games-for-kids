@@ -36,7 +36,8 @@ games-for-kids/
    # Dán database_id nhận được vào wrangler.toml
    npx wrangler d1 execute games-for-kids-db --remote --file=schema.sql
    ```
-2. **Kết nối Cloudflare Pages**:
-   - Tạo Cloudflare Pages project kết nối kho `farofiera/games-for-kids` (Build command: bỏ trống, Output directory: `.`).
-   - Vào **Settings → Bindings → Add → D1 database**: đặt Variable name là `DB` và chọn `games-for-kids-db`, sau đó **Redeploy**.
+2. **Kết nối Cloudflare Pages (Native Git Auto-Deploy)**:
+   - Vào **Cloudflare Dashboard → Compute (Workers & Pages) → Create → Pages (Get started) → Import an existing Git repository**.
+   - Chọn repo `farofiera/games-for-kids`, đặt **Project name** là `melody-kid-games`, **Production branch**: `main`, **Build command**: `npm run build`, **Build output directory**: `dist`.
+   - Binding D1 `DB` (`games-for-kids-db`) đã được khai báo sẵn trong `wrangler.toml`; mỗi lần `git push` lên `main`, Cloudflare Pages tự động build và deploy lên `https://melody-kid-games.pages.dev`.
    - Mở web, bấm nút **☁️ Cloudflare D1** ở góc trên, nhập **Mã gia đình** và bấm **Lưu & Đẩy lên D1**.

@@ -1,8 +1,0 @@
-.git
-.github
-.assetsignore
-src
-functions
-wrangler.toml
-schema.sql
-README.md
