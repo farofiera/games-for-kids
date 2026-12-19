@@ -10,7 +10,7 @@
   'use strict';
 
   const STORAGE_KEY = 'cung_be_kham_pha_v4';
-  const CHILD_AVATARS = ['👶', '🐻', '🐰', '🦊', '🐱', '🐼', '🌸', '🚀'];
+  const CHILD_AVATARS = ['👶', '🐯', '🐻', '🐰', '🦊', '🐱', '🐼', '🌸'];
 
   const SKILL_META = {
     'Giác quan':         { color: '#0EA5E9', bg: '#E0F2FE', text: '#0369A1', icon: '✨' },
@@ -552,8 +552,8 @@
     if (!box) return;
     box.innerHTML = CHILD_AVATARS.map(function (emoji) {
       const active = emoji === current;
-      return '<button type="button" data-pick-avatar="' + emoji + '" class="w-10 h-10 rounded-2xl text-xl flex items-center justify-center border transition ' +
-        (active ? 'bg-orange-100 border-orange-400 ring-2 ring-orange-300 scale-105' : 'bg-amber-50/50 border-amber-200 hover:bg-amber-100') + '">' +
+      return '<button type="button" data-pick-avatar="' + emoji + '" class="w-full h-11 rounded-2xl text-2xl flex items-center justify-center border transition ' +
+        (active ? 'bg-orange-100 border-orange-400 ring-2 ring-orange-300 shadow-sm' : 'bg-amber-50/50 border-amber-200 hover:bg-amber-100') + '">' +
         emoji + '</button>';
     }).join('');
   }
